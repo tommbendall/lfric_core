@@ -777,6 +777,9 @@ end function get_number_of_panels
 !>                                           island used for domain orientation (degrees)
 !> @param[out]  equatorial_latitude Optional, latitude of equator following
 !>                                  stretching torwards pole (degrees)
+!> @param[out]  prime_meridian     Optional, angle of rotation about the north pole
+!>                                  applied before the pole is moved (degrees).
+!>                                  Always zero for LBC meshes.
 !-----------------------------------------------------------------------------
 subroutine get_metadata( self,               &
                          mesh_name,          &
@@ -795,7 +798,8 @@ subroutine get_metadata( self,               &
                          maps_edge_cells_y,  &
                          north_pole,         &
                          null_island,        &
-                         equatorial_latitude )
+                         equatorial_latitude, &
+                         prime_meridian )
   implicit none
 
   class(gen_lbc_type), intent(in) :: self
@@ -822,6 +826,7 @@ subroutine get_metadata( self,               &
   real(r_def),        optional, intent(out) :: north_pole(2)
   real(r_def),        optional, intent(out) :: null_island(2)
   real(r_def),        optional, intent(out) :: equatorial_latitude
+  real(r_def),        optional, intent(out) :: prime_meridian
 
   if (present(mesh_name))    mesh_name      = self%mesh_name
   if (present(geometry))     geometry       = key_from_geometry(self%geometry)
@@ -858,6 +863,7 @@ subroutine get_metadata( self,               &
   if (present(north_pole))  north_pole(:)  = self%north_pole(:)
   if (present(null_island)) null_island(:) = self%null_island(:)
   if (present(equatorial_latitude)) equatorial_latitude = self%equatorial_latitude
+  if (present(prime_meridian)) prime_meridian = 0.0_r_def
 
   return
 end subroutine get_metadata

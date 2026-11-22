@@ -16,7 +16,7 @@ program cubedsphere_mesh_generator
 
   use cli_mod,             only: parse_command_line
   use constants_mod,       only: i_def, l_def, r_def, str_def, &
-                                 cmdi, imdi, emdi, str_max_filename
+                                 cmdi, imdi, emdi, rmdi, str_max_filename
   use config_loader_mod,   only: read_configuration, final_configuration
   use config_mod,          only: config_type
   use coord_transform_mod, only: rebase_longitude_range
@@ -47,7 +47,9 @@ program cubedsphere_mesh_generator
 
   use remove_duplicates_mod,  only: any_duplicates
   use rotation_mod,           only: get_target_north_pole, &
-                                    get_target_null_island
+                                    get_target_null_island, &
+                                    get_rotated_null_island, &
+                                    null_island_to_pole_rotation
   use timer_mod,              only: timer, init_timer, output_timer
   use ugrid_2d_mod,           only: ugrid_2d_type
   use ugrid_file_mod,         only: ugrid_file_type
@@ -121,6 +123,8 @@ program cubedsphere_mesh_generator
   integer(i_def)     :: second_mesh_edge_cells
   real(r_def)        :: set_north_pole(2)
   real(r_def)        :: set_null_island(2)
+  real(r_def)        :: prime_meridian
+  real(r_def)        :: rotation_angle
   character(str_def) :: lon_str
   character(str_def) :: lat_str
   integer(i_def)     :: log_level
@@ -218,10 +222,14 @@ program cubedsphere_mesh_generator
     generate_inner_halos = config%partitions%generate_inner_halos()
   end if
 
+  prime_meridian = 0.0_r_def
   if (rotate_mesh) then
     rotation_target    = config%rotation%rotation_target()
     target_north_pole  = config%rotation%target_north_pole()
     target_null_island = config%rotation%target_null_island()
+    prime_meridian     = config%rotation%prime_meridian()
+    ! Namelists without prime_meridian have no rotation about the pole
+    if (prime_meridian == rmdi) prime_meridian = 0.0_r_def
   end if
 
   call init_timer(timer_file)
@@ -581,14 +589,30 @@ program cubedsphere_mesh_generator
          '    Target pole derived from requested Null Island.'
       call log_event( log_scratch_space, log_level_info )
 
+      if (prime_meridian /= 0.0_r_def) then
+        ! Rotate about the Null Island, which moves the pole. Convert this
+        ! to the true pole and a rotation about the unrotated pole.
+        rotation_angle = prime_meridian
+        write( lon_str,'(F10.2)' ) rotation_angle
+        write( log_scratch_space,'(A)' ) &
+           '    Rotation about Null Island [degrees]: ' // trim(adjustl(lon_str))
+        call log_event( log_scratch_space, log_level_info )
+        call null_island_to_pole_rotation( target_null_island, rotation_angle, &
+                                           set_north_pole, prime_meridian )
+      end if
+
     case ( ROTATION_TARGET_NORTH_POLE )
       set_north_pole(:)  = target_north_pole(:)
       set_null_island(:) = get_target_null_island(target_north_pole)
+      if (prime_meridian /= 0.0_r_def) &
+        set_null_island(:) = get_rotated_null_island(target_north_pole, &
+                                                     prime_meridian)
     end select
 
     ! Ensure the requested target longitudes are in the range -180,180.
     set_null_island(1) = rebase_longitude_range( set_null_island(1), -180.0_r_def)
     set_north_pole(1)  = rebase_longitude_range( set_north_pole(1), -180.0_r_def)
+    prime_meridian     = rebase_longitude_range( prime_meridian, -180.0_r_def)
 
     write( lon_str,'(F10.2)' ) set_north_pole(1)
     write( lat_str,'(F10.2)' ) set_north_pole(2)
@@ -604,6 +628,11 @@ program cubedsphere_mesh_generator
        '    Null island [lon,lat]: [' // &
        trim(adjustl(lon_str)) // ','  // &
        trim(adjustl(lat_str)) // ']'
+    call log_event( log_scratch_space, log_level_info )
+
+    write( lon_str,'(F10.2)' ) prime_meridian
+    write( log_scratch_space,'(A)' )    &
+       '    Prime meridian: ' // trim(adjustl(lon_str))
     call log_event( log_scratch_space, log_level_info )
 
   end if
@@ -662,7 +691,8 @@ program cubedsphere_mesh_generator
                                      rotate_mesh=rotate_mesh,            &
                                      target_north_pole=set_north_pole,   &
                                      target_null_island=set_null_island, &
-                                     equatorial_latitude=equatorial_latitude )
+                                     equatorial_latitude=equatorial_latitude, &
+                                     prime_meridian=prime_meridian )
 
     else if (n_meshes > 1) then
 
@@ -695,7 +725,8 @@ program cubedsphere_mesh_generator
                         target_null_island=set_null_island,  &
                         target_mesh_names=target_mesh_names, &
                         target_edge_cells=target_edge_cells, &
-                        equatorial_latitude=equatorial_latitude )
+                        equatorial_latitude=equatorial_latitude, &
+                        prime_meridian=prime_meridian )
 
     else
       write( log_scratch_space,'(A,I0,A)' ) &

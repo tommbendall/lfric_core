@@ -19,6 +19,7 @@ module gencube_ps_mod_test
   public :: test_C1, &
             test_C2, &
             test_C3, &
+            test_prime_meridian, &
             test_stretched_grid
 
   character(str_def), parameter :: mesh_name = 'unit_test'
@@ -480,6 +481,65 @@ contains
     @assertTrue(abs(coords_rot(2,53) + 35.2643896827546_r_def) < eps, "Incorrect rotated mesh coordinates.")
 
   end subroutine test_C3
+
+  !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+  !> A prime meridian of 45 degrees with the pole unmoved gives the same mesh
+  !> as the pole-longitude rotation of 45 degrees used in test_C3
+  @test
+  subroutine test_prime_meridian()
+
+    implicit none
+
+    type(gencube_ps_type)  :: csgen_rot
+
+    character(str_def)  :: test_coord_units_x
+    character(str_def)  :: test_coord_units_y
+
+    real(r_def), parameter :: eps = 1E-09_r_def
+
+    integer(i_def), parameter :: edge_cells = 3
+    integer(i_def), parameter :: nsmooth = 1
+
+    character(str_def), parameter :: target_mesh_names(1) = ['unit_test_target']
+    integer(i_def),     parameter :: target_edge_cells(1) = [6]
+
+    real(r_def) :: coords_rot(2, 6*edge_cells*edge_cells+2)
+    real(r_def) :: face_coords(2, 6*edge_cells*edge_cells)
+    real(r_def) :: domain_extents(2,4)
+    real(r_def) :: prime_meridian
+
+    csgen_rot = gencube_ps_type(                         &
+                    mesh_name, edge_cells, nsmooth,      &
+                    coord_sys=coord_sys_ll,              &
+                    rotate_mesh=.true.,                  &
+                    target_north_pole=[0.0_r_def, 90.0_r_def],    &
+                    target_null_island=[-180.0_r_def, 0.0_r_def], &
+                    prime_meridian=45.0_r_def,           &
+                    target_mesh_names=target_mesh_names, &
+                    target_edge_cells=target_edge_cells )
+
+    call csgen_rot%generate()
+
+    call csgen_rot%get_coordinates(coords_rot,         &
+                                   face_coords,        &
+                                   domain_extents,     &
+                                   test_coord_units_x, &
+                                   test_coord_units_y)
+
+    ! Same expected values as the rotation about the pole in test_C3
+    @assertTrue(abs(coords_rot(1,1) -  0.0_r_def) < eps, "Incorrect rotated mesh coordinates.")
+    @assertTrue(abs(coords_rot(2,1) -  35.2643896827546_r_def) < eps, "Incorrect rotated mesh coordinates.")
+    @assertTrue(abs(coords_rot(1,10) - 90.0_r_def) < eps, "Incorrect rotated mesh coordinates.")
+    @assertTrue(abs(coords_rot(2,10) - 35.2643896827546_r_def) < eps, "Incorrect rotated mesh coordinates.")
+    @assertTrue(abs(coords_rot(1,53) - 180.0_r_def) < eps, "Incorrect rotated mesh coordinates.")
+    @assertTrue(abs(coords_rot(2,53) + 35.2643896827546_r_def) < eps, "Incorrect rotated mesh coordinates.")
+
+    call csgen_rot%get_metadata( prime_meridian=prime_meridian )
+    @assertTrue(abs(prime_meridian - 45.0_r_def) < eps, "Incorrect prime meridian metadata.")
+
+    call csgen_rot%clear()
+
+  end subroutine test_prime_meridian
 
   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
   @test

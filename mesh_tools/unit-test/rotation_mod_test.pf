@@ -1,0 +1,200 @@
+!-----------------------------------------------------------------------------
+! (C) Crown copyright 2026 Met Office. All rights reserved.
+! The file LICENCE, distributed with this code, contains details of the terms
+! under which the code may be used.
+!-----------------------------------------------------------------------------
+!> @brief     Tests for mesh_tools/source/support/rotation_mod.F90
+!>
+module rotation_mod_test
+
+  use constants_mod, only: i_def, r_def, degrees_to_radians, &
+                           radians_to_degrees
+  use funit
+
+  implicit none
+
+  private
+
+  public :: test_rotate_mesh_coords_matches_matrix, &
+            test_null_island_to_pole_rotation, &
+            test_null_island_is_fixed, &
+            test_get_rotated_null_island
+
+#if (RDEF_PRECISION == 64)
+  real(r_def), parameter :: tol = 1.0e-10_r_def
+#else
+  real(r_def), parameter :: tol = 1.0e-5_r_def
+#endif
+
+contains
+
+  !> Rotating coordinates in mesh_tools must agree with the rotation matrix
+  !> used to transform chi
+  @test
+  subroutine test_rotate_mesh_coords_matches_matrix()
+
+    use coord_transform_mod, only: ll2xyz, mesh_rotation_matrix
+    use rotation_mod,        only: rotate_mesh_coords
+
+    implicit none
+
+    integer(i_def), parameter :: n_cases = 6
+    integer(i_def), parameter :: n_points = 4
+    real(r_def) :: cases(3,n_cases)
+    real(r_def) :: points(2,n_points)
+    real(r_def) :: coords(2,n_points)
+    real(r_def) :: pole(2), rot_mat(3,3)
+    real(r_def) :: before_xyz(3), after_xyz(3), expected_xyz(3)
+    real(r_def) :: prime_meridian
+    integer(i_def) :: icase, ipoint
+
+    ! (pole longitude, pole latitude, prime meridian) in degrees
+    cases(:,1) = [  30.0_r_def, 40.0_r_def,   37.0_r_def ]
+    cases(:,2) = [   0.0_r_def, 90.0_r_def,   45.0_r_def ]
+    cases(:,3) = [-100.0_r_def, 10.0_r_def, -120.0_r_def ]
+    cases(:,4) = [ 150.0_r_def, 80.0_r_def,   10.0_r_def ]
+    cases(:,5) = [  60.0_r_def,  0.0_r_def,   25.0_r_def ]
+    cases(:,6) = [   0.0_r_def,  0.0_r_def,    0.0_r_def ]
+
+    ! (longitude, latitude) in degrees
+    points(:,1) = [   0.0_r_def,   0.0_r_def ]
+    points(:,2) = [  45.0_r_def,  35.0_r_def ]
+    points(:,3) = [-120.0_r_def, -60.0_r_def ]
+    points(:,4) = [ 170.0_r_def,  80.0_r_def ]
+    points = degrees_to_radians * points
+
+    do icase = 1, n_cases
+      pole = degrees_to_radians * cases(1:2, icase)
+      prime_meridian = degrees_to_radians * cases(3, icase)
+      rot_mat = mesh_rotation_matrix(pole, prime_meridian)
+
+      coords = points
+      call rotate_mesh_coords(coords, pole, prime_meridian)
+
+      do ipoint = 1, n_points
+        call ll2xyz(points(1,ipoint), points(2,ipoint), &
+                    before_xyz(1), before_xyz(2), before_xyz(3))
+        call ll2xyz(coords(1,ipoint), coords(2,ipoint), &
+                    after_xyz(1), after_xyz(2), after_xyz(3))
+        expected_xyz = matmul(rot_mat, before_xyz)
+        @assertEqual(expected_xyz, after_xyz, tol)
+      end do
+    end do
+
+  end subroutine test_rotate_mesh_coords_matches_matrix
+
+  !> Check the conversion to the pole and prime meridian against a known case
+  @test
+  subroutine test_null_island_to_pole_rotation()
+
+    use rotation_mod, only: null_island_to_pole_rotation
+
+    implicit none
+
+    real(r_def) :: north_pole(2)
+    real(r_def) :: prime_meridian
+
+    call null_island_to_pole_rotation([10.0_r_def, 45.0_r_def], 30.0_r_def, &
+                                      north_pole, prime_meridian)
+
+#if (RDEF_PRECISION == 64)
+    @assertEqual(-130.76848_r_def, north_pole(1), 1.0e-5_r_def)
+    @assertEqual(  37.761244_r_def, north_pole(2), 1.0e-5_r_def)
+    @assertEqual( -26.565051_r_def, prime_meridian, 1.0e-5_r_def)
+#else
+    @assertEqual(-130.76848_r_def, north_pole(1), 1.0e-3_r_def)
+    @assertEqual(  37.761244_r_def, north_pole(2), 1.0e-3_r_def)
+    @assertEqual( -26.565051_r_def, prime_meridian, 1.0e-3_r_def)
+#endif
+
+  end subroutine test_null_island_to_pole_rotation
+
+  !> The Null Island must not move when rotating about it, and the pole must
+  !> stay in the northern hemisphere
+  @test
+  subroutine test_null_island_is_fixed()
+
+    use coord_transform_mod, only: ll2xyz
+    use rotation_mod,        only: null_island_to_pole_rotation, &
+                                   rotate_mesh_coords
+
+    implicit none
+
+    integer(i_def), parameter :: n_islands = 3
+    integer(i_def), parameter :: n_angles = 5
+    real(r_def) :: islands(2,n_islands)
+    real(r_def) :: angles(n_angles)
+    real(r_def) :: north_pole(2)
+    real(r_def) :: prime_meridian
+    real(r_def) :: coords(2,1)
+    real(r_def) :: result_xyz(3), expected_xyz(3)
+    integer(i_def) :: i_island, i_angle
+
+    islands(:,1) = [ 10.0_r_def, 45.0_r_def ]
+    islands(:,2) = [  0.0_r_def, 45.0_r_def ]
+    islands(:,3) = [-100.0_r_def, 20.0_r_def ]
+    angles = [ -90.0_r_def, -45.0_r_def, 30.0_r_def, 45.0_r_def, 90.0_r_def ]
+
+    do i_island = 1, n_islands
+      do i_angle = 1, n_angles
+        call null_island_to_pole_rotation(islands(:,i_island), angles(i_angle), &
+                                          north_pole, prime_meridian)
+
+        @assertTrue(north_pole(2) >= -tol)
+
+        ! Native (0,0) must end up at the requested Null Island
+        coords(:,1) = 0.0_r_def
+        call rotate_mesh_coords(coords, degrees_to_radians * north_pole, &
+                                degrees_to_radians * prime_meridian)
+        call ll2xyz(coords(1,1), coords(2,1), &
+                    result_xyz(1), result_xyz(2), result_xyz(3))
+        call ll2xyz(degrees_to_radians * islands(1,i_island), &
+                    degrees_to_radians * islands(2,i_island), &
+                    expected_xyz(1), expected_xyz(2), expected_xyz(3))
+        @assertEqual(expected_xyz, result_xyz, tol)
+      end do
+    end do
+
+  end subroutine test_null_island_is_fixed
+
+  !> Without a prime meridian, the rotated Null Island is the usual one, and
+  !> with one it is where native (0,0) ends up
+  @test
+  subroutine test_get_rotated_null_island()
+
+    use coord_transform_mod, only: ll2xyz
+    use rotation_mod,        only: get_rotated_null_island, &
+                                   get_target_null_island,  &
+                                   rotate_mesh_coords
+
+    implicit none
+
+    real(r_def) :: poles(2,2)
+    real(r_def) :: null_island(2), expected(2)
+    real(r_def) :: coords(2,1)
+    real(r_def) :: result_xyz(3), expected_xyz(3)
+    integer(i_def) :: i
+
+    poles(:,1) = [  30.0_r_def, 40.0_r_def ]
+    poles(:,2) = [-100.0_r_def, 10.0_r_def ]
+
+    do i = 1, 2
+      null_island = get_rotated_null_island(poles(:,i), 0.0_r_def)
+      expected = get_target_null_island(poles(:,i))
+      @assertEqual(expected, null_island, 1.0e-4_r_def)
+    end do
+
+    null_island = get_rotated_null_island(poles(:,1), 37.0_r_def)
+    coords(:,1) = 0.0_r_def
+    call rotate_mesh_coords(coords, degrees_to_radians * poles(:,1), &
+                            degrees_to_radians * 37.0_r_def)
+    call ll2xyz(coords(1,1), coords(2,1), &
+                result_xyz(1), result_xyz(2), result_xyz(3))
+    call ll2xyz(degrees_to_radians * null_island(1), &
+                degrees_to_radians * null_island(2), &
+                expected_xyz(1), expected_xyz(2), expected_xyz(3))
+    @assertEqual(expected_xyz, result_xyz, tol)
+
+  end subroutine test_get_rotated_null_island
+
+end module rotation_mod_test

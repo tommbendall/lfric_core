@@ -88,11 +88,17 @@ contains
 !!                               This is incompatible with the mesh_collection
 !!                               argument, and ideally should only be used for
 !!                               unit-testing.
+!> @param[in] prime_meridian_arg Optional: angle in radians of the rotation
+!!                               about the unrotated North pole, applied before
+!!                               the pole is moved. This is incompatible with the
+!!                               mesh_collection argument, and ideally should only
+!!                               be used for unit-testing.
 !------------------------------------------------------------------------------
 subroutine init_chi_transforms( geometry, topology, &
                                 mesh_collection,    &
                                 north_pole_arg,     &
-                                equator_lat_arg )
+                                equator_lat_arg,    &
+                                prime_meridian_arg )
 
   use local_mesh_mod,      only: local_mesh_type
   use mesh_collection_mod, only: mesh_collection_type
@@ -106,6 +112,7 @@ subroutine init_chi_transforms( geometry, topology, &
   type(mesh_collection_type), optional, intent(in) :: mesh_collection
   real(kind=r_def),           optional, intent(in) :: north_pole_arg(2)
   real(kind=r_def),           optional, intent(in) :: equator_lat_arg
+  real(kind=r_def),           optional, intent(in) :: prime_meridian_arg
 
   type(mesh_type),         pointer :: mesh
   type(local_mesh_type),   pointer :: local_mesh
@@ -114,6 +121,7 @@ subroutine init_chi_transforms( geometry, topology, &
   real(kind=r_def) :: north_pole(2)
   real(kind=r_def) :: null_island(2)
   real(kind=r_def) :: equatorial_latitude
+  real(kind=r_def) :: prime_meridian
 
   ! -------------------------------------------------------------------------- !
   ! Extract stretching and rotation information from mesh
@@ -127,9 +135,11 @@ subroutine init_chi_transforms( geometry, topology, &
   null_island(1) = 0.0_r_def
   null_island(2) = 0.0_r_def
   equatorial_latitude = 0.0_r_def
+  prime_meridian = 0.0_r_def
 
   if ( present(mesh_collection) .and.                                          &
-       (present(equator_lat_arg) .or. present(north_pole_arg)) ) then
+       (present(equator_lat_arg) .or. present(north_pole_arg) .or.             &
+        present(prime_meridian_arg)) ) then
     call log_event(                                                            &
       'init_chi_transform: mesh_compatible argument cannot be passed with ' // &
       'another argument', LOG_LEVEL_ERROR                                      &
@@ -159,6 +169,7 @@ subroutine init_chi_transforms( geometry, topology, &
     north_pole = local_mesh%get_north_pole()
     null_island = local_mesh%get_null_island()
     equatorial_latitude = local_mesh%get_equatorial_latitude()
+    prime_meridian = local_mesh%get_prime_meridian()
 
     ! If any variables are unset, set them to defaults here --------------------
     if ( abs(north_pole(1) - rmdi) < EPS                                       &
@@ -187,10 +198,13 @@ subroutine init_chi_transforms( geometry, topology, &
          LOG_LEVEL_WARNING                                                     &
       )
     end if
+    ! No rotation about the pole is the default, so no warning is needed
+    if ( abs(prime_meridian - rmdi) < EPS ) prime_meridian = 0.0_r_def
   end if ! present(mesh_collection)
 
   if (present(north_pole_arg)) north_pole = north_pole_arg
   if (present(equator_lat_arg)) equatorial_latitude = equator_lat_arg
+  if (present(prime_meridian_arg)) prime_meridian = prime_meridian_arg
 
 
   ! Now that parameters have been read in, determine if stretching or rotation
@@ -198,20 +212,24 @@ subroutine init_chi_transforms( geometry, topology, &
   to_stretch = abs(equatorial_latitude) > EPS
   ! It's probably safer to check both the null island and the north pole here
   to_rotate = ( abs(north_pole(2) - PI/2.0_r_def) > EPS                        &
-                .or. abs(null_island(1)) > EPS .or. abs(null_island(2)) > EPS )
+                .or. abs(null_island(1)) > EPS .or. abs(null_island(2)) > EPS &
+                .or. abs(prime_meridian) > EPS )
 
   ! Compute Schmidt stretch factor ---------------------------------------------
   stretch_factor = sqrt( (1.0_r_def - sin(equatorial_latitude))                &
                          / (1.0_r_def + sin(equatorial_latitude)) )
 
   ! Compute rotation matrix ----------------------------------------------------
-  chi2xyz_rot_mat = mesh_rotation_matrix(north_pole)
+  chi2xyz_rot_mat = mesh_rotation_matrix(north_pole, prime_meridian)
 
   ! Compute inverse rotation matrix --------------------------------------------
   xyz2chi_rot_mat = matrix_invert_3x3(chi2xyz_rot_mat)
 
   write(log_scratch_space,'(A,L6,A,2E16.8)')                                   &
     'Mesh rotation: ', to_rotate, ' north pole: ', north_pole(1), north_pole(2)
+  call log_event(log_scratch_space, LOG_LEVEL_DEBUG)
+  write(log_scratch_space,'(A,E16.8)')                                         &
+    'Mesh rotation about north pole (prime meridian): ', prime_meridian
   call log_event(log_scratch_space, LOG_LEVEL_DEBUG)
   write(log_scratch_space,'(A,L6,A,E16.8,A,E16.8)')                            &
     'Mesh stretching: ', to_stretch, ' stretching factor: ', stretch_factor,   &

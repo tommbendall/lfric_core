@@ -64,6 +64,7 @@
 
 &rotation
   rotation_target    = "null_island"
+  prime_meridian     = 0.0
   target_null_island = 0.0, 45.0
   target_north_pole  = 0.0, 45.0
 /

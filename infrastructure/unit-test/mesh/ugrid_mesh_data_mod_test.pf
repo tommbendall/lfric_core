@@ -90,6 +90,7 @@ contains
     real(r_def)    :: north_pole(2)
     real(r_def)    :: null_island(2)
     real(r_def)    :: equatorial_latitude
+    real(r_def)    :: prime_meridian
 
     character(str_def), allocatable :: target_global_mesh_names(:)
 
@@ -131,6 +132,7 @@ contains
                              north_pole,               &
                              null_island,              &
                              equatorial_latitude,      &
+                             prime_meridian,           &
                              constructor_inputs,       &
                              rim_depth,                &
                              domain_extents,           &
@@ -151,6 +153,9 @@ contains
     @assertEqual('periodic', trim(topology))
     @assertEqual('xyz',      trim(coord_sys))
     @assertEqual(-9999, void_cell)
+
+    ! Mesh files without a prime_meridian attribute have no rotation about the pole
+    @assertEqual(0.0_r_def, prime_meridian)
 
     @assertTrue(periodic_xy(1))
     @assertTrue(periodic_xy(2))
@@ -235,6 +240,7 @@ contains
     real(r_def) :: north_pole(2)
     real(r_def) :: null_island(2)
     real(r_def) :: equatorial_latitude
+    real(r_def) :: prime_meridian
 
     character(str_def), allocatable :: target_global_mesh_names(:)
     real(r_def),        allocatable :: node_coords(:,:)
@@ -481,6 +487,7 @@ contains
                              north_pole,               &
                              null_island,              &
                              equatorial_latitude,      &
+                             prime_meridian,           &
                              constructor_inputs,       &
                              rim_depth,                &
                              domain_extents,           &
@@ -503,6 +510,7 @@ contains
     @assertEqual( 4_i_def, max_faces_per_node )
     @assertEqual( kgo_north_pole, north_pole )
     @assertEqual( kgo_null_island, null_island )
+    @assertEqual( 0.0_r_def, prime_meridian )
     @assertEqual( 1_i_def, ntarget_meshes )
     @assertEqual( 1_i_def, npanels )
     @assertEqual( 'spherical',    trim(geometry) )

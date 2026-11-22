@@ -128,6 +128,8 @@ type, public :: ugrid_2d_type
   real(r_def) :: null_island(2) = rmdi !< [Longitude, Latitude] of null island
                                       !< used for the domain orientation (degrees)
   real(r_def) :: equatorial_latitude  !< Latitude of equator of mesh (degrees)
+  real(r_def) :: prime_meridian = 0.0_r_def !< Rotation about the north pole
+                                      !< applied first (degrees)
 
   ! File handler
   class(ugrid_file_type), allocatable :: file_handler
@@ -429,6 +431,7 @@ subroutine set_by_generator(self, generator_strategy)
         north_pole          = self%north_pole,          &
         null_island         = self%null_island,         &
         equatorial_latitude = self%equatorial_latitude, &
+        prime_meridian      = self%prime_meridian,      &
         rim_depth           = self%rim_depth,           &
         nmaps               = self%nmaps,               &
         void_cell           = self%void_cell )
@@ -527,6 +530,7 @@ subroutine set_from_file_read(self, mesh_name, filename)
   call self%file_handler%read_mesh(                                 &
        self%mesh_name, self%geometry, self%coord_sys,               &
        self%north_pole, self%null_island, self%equatorial_latitude, &
+       self%prime_meridian,                                         &
        self%node_coordinates, self%face_coordinates,                &
        self%coord_units_xy(1), self%coord_units_xy(2),              &
        self%void_cell,                                              &
@@ -585,6 +589,7 @@ subroutine write_to_file(self, filename)
        north_pole             = self%north_pole,             &
        null_island            = self%null_island,            &
        equatorial_latitude    = self%equatorial_latitude,    &
+       prime_meridian         = self%prime_meridian,         &
        num_nodes              = self%num_nodes,              &
        num_edges              = self%num_edges,              &
        num_faces              = self%num_faces,              &
@@ -668,6 +673,7 @@ subroutine append_to_file(self, filename)
        north_pole             = self%north_pole,             &
        null_island            = self%null_island,            &
        equatorial_latitude    = self%equatorial_latitude,    &
+       prime_meridian         = self%prime_meridian,         &
        num_nodes              = self%num_nodes,              &
        num_edges              = self%num_edges,              &
        num_faces              = self%num_faces,              &
@@ -759,6 +765,7 @@ end subroutine append_to_file
 !> @param[out] null_island        Optional, [Longitude, Latitude] of null
 !>                                island used for domain orientation (degrees).
 !> @param[out] equatorial_latitude Optional, latitude of equator of mesh.
+!> @param[out] prime_meridian     Optional, angle of rotation about the north pole.
 !-------------------------------------------------------------------------------
 subroutine get_metadata( self, mesh_name,               &
                          geometry, topology, coord_sys, &
@@ -773,7 +780,7 @@ subroutine get_metadata( self, mesh_name,               &
                          constructor_inputs, nmaps,     &
                          target_mesh_names,             &
                          north_pole, null_island,       &
-                         equatorial_latitude )
+                         equatorial_latitude, prime_meridian )
 
   implicit none
 
@@ -801,6 +808,7 @@ subroutine get_metadata( self, mesh_name,               &
   real(r_def),    optional, intent(out) :: north_pole(2)
   real(r_def),    optional, intent(out) :: null_island(2)
   real(r_def),    optional, intent(out) :: equatorial_latitude
+  real(r_def),    optional, intent(out) :: prime_meridian
   integer(i_def), optional, intent(out) :: inner_depth
   integer(i_def), optional, intent(out) :: halo_depth
   integer(i_def), optional, intent(out) :: num_edge
@@ -824,6 +832,7 @@ subroutine get_metadata( self, mesh_name,               &
   if (present(north_pole))          north_pole          = self%north_pole
   if (present(null_island))         null_island         = self%null_island
   if (present(equatorial_latitude)) equatorial_latitude = self%equatorial_latitude
+  if (present(prime_meridian))      prime_meridian      = self%prime_meridian
   if (present(ncells_global))       ncells_global       = self%num_global_cells
 
   if (present(mesh_name))          mesh_name          = self%mesh_name
@@ -1247,6 +1256,7 @@ end subroutine set_dimensions
 !> @param[in] north_pole          Optional: Real world North pole  [lon,lat] coords
 !> @param[in] null_island         Optional: Real world Null island [lon,lat] coords
 !> @param[in] equatorial_latitude Optional: latitude of equator of mesh
+!> @param[in] prime_meridian      Optional: rotation about the north pole
 !> @param[in] coord_sys           Optional: Coordinate system used by mesh
 !> @param[in] units_xy            Optional: Units in x/y-axes
 !-------------------------------------------------------------------------------
@@ -1254,6 +1264,7 @@ subroutine set_coords( self,                     &
                        node_coords, face_coords, &
                        north_pole, null_island,  &
                        equatorial_latitude,      &
+                       prime_meridian,           &
                        coord_sys, units_xy )
 
   implicit none
@@ -1265,6 +1276,7 @@ subroutine set_coords( self,                     &
   real(r_def), optional, intent(in) :: north_pole(:)
   real(r_def), optional, intent(in) :: null_island(:)
   real(r_def), optional, intent(in) :: equatorial_latitude
+  real(r_def), optional, intent(in) :: prime_meridian
 
   character(str_def), optional, intent(in) :: coord_sys
   character(str_def), optional, intent(in) :: units_xy(2)
@@ -1286,6 +1298,7 @@ subroutine set_coords( self,                     &
   if (present(north_pole))          self%north_pole          = north_pole
   if (present(null_island))         self%null_island         = null_island
   if (present(equatorial_latitude)) self%equatorial_latitude = equatorial_latitude
+  if (present(prime_meridian))      self%prime_meridian      = prime_meridian
   if (present(coord_sys))           self%coord_sys           = coord_sys
   if (present(units_xy))            self%coord_units_xy(:)   = units_xy(:)
 

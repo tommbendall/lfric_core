@@ -52,6 +52,7 @@ program summarise_ugrid
   real(r_def)    :: north_pole(2)
   real(r_def)    :: null_island(2)
   real(r_def)    :: equatorial_latitude
+  real(r_def)    :: prime_meridian
 
   character(str_def) :: fmt_str
   character(str_def) :: tmp_str
@@ -113,7 +114,8 @@ program summarise_ugrid
                       periodic_xy         = periodic_xy,        &
                       north_pole          = north_pole,         &
                       null_island         = null_island,        &
-                      equatorial_latitude = equatorial_latitude )
+                      equatorial_latitude = equatorial_latitude, &
+                      prime_meridian      = prime_meridian )
 
     if (n_meshes > 1) then
       call infile%get_metadata(                                &
@@ -227,6 +229,10 @@ program summarise_ugrid
 
       write( log_scratch_space, '(A,F10.2)' ) &
          '  Latitude of Equator: ', equatorial_latitude
+      call log_event( trim(log_scratch_space), LOG_LEVEL_INFO )
+
+      write( log_scratch_space, '(A,F10.2)' ) &
+         '  Prime meridian: ', prime_meridian
       call log_event( trim(log_scratch_space), LOG_LEVEL_INFO )
     end if
 

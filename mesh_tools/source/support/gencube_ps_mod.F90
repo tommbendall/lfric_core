@@ -99,6 +99,7 @@ module gencube_ps_mod
 
     integer(i_def)     :: nsmooth
     real(r_def)        :: equatorial_latitude = 0.0_r_def
+    real(r_def)        :: prime_meridian = 0.0_r_def
     logical(l_def)     :: rotate_mesh    = .false.
 
     ! Connectivity and coordinates
@@ -167,6 +168,10 @@ contains
 !>                               implying a stretching towards one of the poles.
 !>                               This is currently implemented through the
 !>                               Schmidt stretching transform.
+!> @param[in, optional]  prime_meridian
+!>                               If rotating the cubed-sphere, the angle in degrees
+!>                               of the eastward rotation about the reference north
+!>                               pole, which is applied before the pole is moved.
 !>
 !> @return    self               Instance of gencube_ps_type
 !-------------------------------------------------------------------------------
@@ -174,7 +179,7 @@ contains
                                   rotate_mesh, target_north_pole,              &
                                   target_null_island,                          &
                                   target_mesh_names, target_edge_cells,        &
-                                  equatorial_latitude )                        &
+                                  equatorial_latitude, prime_meridian )        &
                                   result( self )
 
   implicit none
@@ -188,6 +193,7 @@ contains
   real(r_def),        optional, intent(in) :: target_north_pole(2)
   real(r_def),        optional, intent(in) :: target_null_island(2)
   real(r_def),        optional, intent(in) :: equatorial_latitude
+  real(r_def),        optional, intent(in) :: prime_meridian
 
   character(str_def), optional, intent(in) :: target_mesh_names(:)
   integer(i_def),     optional, intent(in) :: target_edge_cells(:)
@@ -245,6 +251,9 @@ contains
     ! and store them as radians.
     self%north_pole  = degrees_to_radians * target_north_pole
     self%null_island = degrees_to_radians * target_null_island
+    self%prime_meridian = 0.0_r_def
+    if ( present(prime_meridian) ) &
+      self%prime_meridian = degrees_to_radians * prime_meridian
   else
     ! Default value is also given in degrees so
     ! convert to radians
@@ -1325,7 +1334,8 @@ subroutine generate(self)
   if (self%equatorial_latitude /= 0.0_r_def) call stretch_mesh(self)
 
   if (self%rotate_mesh) call rotate_mesh_coords(self%vert_coords, &
-                                                self%north_pole)
+                                                self%north_pole,  &
+                                                self%prime_meridian)
 
   call calc_cell_centres(self)
 
@@ -1825,6 +1835,8 @@ end function get_number_of_panels
 !>                                           island used for domain orientation (degrees)
 !> @param[out]  equatorial_latitude Optional, latitude of equator following
 !>                                  stretching torwards pole (degrees)
+!> @param[out]  prime_meridian     Optional, angle of rotation about the north pole
+!>                                  applied before the pole is moved (degrees)
 !-----------------------------------------------------------------------------
 subroutine get_metadata( self,               &
                          mesh_name,          &
@@ -1843,7 +1855,8 @@ subroutine get_metadata( self,               &
                          maps_edge_cells_y,  &
                          north_pole,         &
                          null_island,        &
-                         equatorial_latitude )
+                         equatorial_latitude, &
+                         prime_meridian )
 
   implicit none
 
@@ -1869,6 +1882,7 @@ subroutine get_metadata( self,               &
   real(r_def),    optional, intent(out) :: north_pole(2)
   real(r_def),    optional, intent(out) :: null_island(2)
   real(r_def),    optional, intent(out) :: equatorial_latitude
+  real(r_def),    optional, intent(out) :: prime_meridian
 
   if (present(mesh_name))    mesh_name      = trim(self%mesh_name)
   if (present(geometry))     geometry       = key_from_geometry(self%geometry)
@@ -1885,6 +1899,8 @@ subroutine get_metadata( self,               &
   if (present(null_island))    null_island(:) = radians_to_degrees * self%null_island(:)
   if (present(equatorial_latitude)) &
                           equatorial_latitude = radians_to_degrees * self%equatorial_latitude
+  if (present(prime_meridian)) &
+                          prime_meridian = radians_to_degrees * self%prime_meridian
 
   if (present(constructor_inputs)) constructor_inputs = trim(self%constructor_inputs)
 

@@ -71,6 +71,7 @@ module chi_transform_mod_test
   integer(i_def), parameter :: R2XYZ   = 4
   integer(i_def), parameter :: LLH_rot = 5
   integer(i_def), parameter :: ABH_stretch_rot = 6
+  integer(i_def), parameter :: ABH_pm_rot = 7
 
   real(r_def), parameter :: planet_radius = 14.0_r_def
   real(r_def), parameter :: scaling       = 1.0_r_def
@@ -116,6 +117,8 @@ contains
       source_string = 'LLH rot'
     case ( ABH_stretch_rot )
       source_string = 'ABH stretch+rot'
+    case ( ABH_pm_rot )
+      source_string = 'ABH stretch+rot+pm'
     end select
 
     select case ( this%target_coord_system )
@@ -137,12 +140,13 @@ contains
 
     implicit none
 
-    type(chi_parameters_type) :: chi_parameters(15)
+    type(chi_parameters_type) :: chi_parameters(17)
 
-    integer(i_def) :: panel_id, pid_rot
+    integer(i_def) :: panel_id, pid_rot, pid_pm
     real(r_def)    :: radius, height
     real(r_def)    :: alpha, beta
     real(r_def)    :: alpha_sr, beta_sr
+    real(r_def)    :: alpha_pm, beta_pm
     real(r_def)    :: X, Y, Z
     real(r_def)    :: lon, lat
     real(r_def)    :: lon_rot, lat_rot
@@ -183,6 +187,14 @@ contains
     alpha_sr = 0.14467932028782213_r_def
     beta_sr = 0.30419085098985305_r_def
 
+    ! Stretched and rotated alpha, beta coordinates, including a rotation about
+    ! the north pole -- computed offline
+    ! Rotate north pole to (60, 36) degrees after rotating by pi/7 about the
+    ! original north pole, and stretch factor of 1/sqrt(3)
+    pid_pm = 3
+    alpha_pm = -0.33635779318550263_r_def
+    beta_pm = -0.6144574015474813_r_def
+
     ! The arguments below are the parameters defined in chi_parameters_type
 
     chi_parameters =  [ chi_parameters_type(ABH, ABH, panel_id,             &
@@ -199,6 +211,12 @@ contains
                                             lon, lat, radius),              &
                         chi_parameters_type(ABH_stretch_rot, XYZ, pid_rot,  &
                                             alpha_sr, beta_sr, height,      &
+                                            X, Y, Z),                       &
+                        chi_parameters_type(ABH_pm_rot, LLH, pid_pm,        &
+                                            alpha_pm, beta_pm, height,      &
+                                            lon, lat, radius),              &
+                        chi_parameters_type(ABH_pm_rot, XYZ, pid_pm,        &
+                                            alpha_pm, beta_pm, height,      &
                                             X, Y, Z),                       &
                         chi_parameters_type(LLH, LLH, panel_id,             &
                                             lon, lat, height,               &
@@ -251,7 +269,7 @@ contains
       this%src_coord_system = coord_system_native
       this%topology = topology_non_periodic
 
-    case ( ABH, ABH_stretch_rot )
+    case ( ABH, ABH_stretch_rot, ABH_pm_rot )
       this%src_coord_system = coord_system_native
       this%topology = topology_fully_periodic
     end select
@@ -271,6 +289,14 @@ contains
       call init_chi_transforms(this%geometry, this%topology, &
                                north_pole_arg=north_pole, &
                                equator_lat_arg=equatorial_latitude)
+    else if ( this%source_coord_system == ABH_pm_rot ) then
+      north_pole(1) = PI/3.0_r_def
+      north_pole(2) = PI/5.0_r_def
+      equatorial_latitude = PI/6.0_r_def
+      call init_chi_transforms(this%geometry, this%topology, &
+                               north_pole_arg=north_pole, &
+                               equator_lat_arg=equatorial_latitude, &
+                               prime_meridian_arg=PI/7.0_r_def)
     else
       ! Non-rotated or stretched case
       call init_chi_transforms(this%geometry, this%topology)
