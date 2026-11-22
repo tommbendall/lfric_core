@@ -16,6 +16,7 @@
   North pole [lon,lat]: [   -180.00,     45.00]
   Null Island [lon,lat]: [      0.00,     45.00]
   Latitude of Equator:       0.00
+  Prime meridian:       0.00
 "physics":
   Geometry:            spherical
   Topology:            periodic
@@ -34,3 +35,4 @@
   North pole [lon,lat]: [   -180.00,     45.00]
   Null Island [lon,lat]: [      0.00,     45.00]
   Latitude of Equator:       0.00
+  Prime meridian:       0.00

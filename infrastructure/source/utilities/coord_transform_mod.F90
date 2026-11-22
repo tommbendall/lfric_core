@@ -1085,22 +1085,32 @@ end function rebase_longitude_range
 !!          coordinates. This matrix can then be applied to rotate from native
 !!          Cartesian to physical Cartesian coordinates. Its inverse performs
 !!          the rotation back from physics to native coordinates.
+!!          The rotation is made of three steps, applied in this order:
+!!          1. a rotation by prime_meridian (eastward) about the unrotated
+!!             North Pole;
+!!          2. a rotation about the unrotated North Pole by lon_N + PI;
+!!          3. a rotation that moves the North Pole to the target North Pole.
 !!
 !> @param[in] north_pole         The (longitude,latitude) pair of coordinates
-!!                               describing the target North Pole, in degrees.
+!!                               describing the target North Pole, in radians.
+!> @param[in] prime_meridian     Angle in radians of the rotation about the
+!!                               unrotated North Pole, applied first. Zero
+!!                               gives no such rotation.
 !> @return    rotation_matrix    A 3x3 matrix for rotating from native to
 !!                               physical Cartesian coordinates.
 !-----------------------------------------------------------------------------
-function mesh_rotation_matrix(north_pole) result (rotation_matrix)
+function mesh_rotation_matrix(north_pole, prime_meridian) result (rotation_matrix)
 
   implicit none
 
-  real(kind=r_def),    intent(in) :: north_pole(2)
+  real(kind=r_def), intent(in) :: north_pole(2)
+  real(kind=r_def), intent(in) :: prime_meridian
 
   real(kind=r_def) :: lon_N, lat_N
   real(kind=r_def) :: rotation_matrix(3,3)
   real(kind=r_def) :: rot_about_pole(3,3)
   real(kind=r_def) :: rot_pole(3,3)
+  real(kind=r_def) :: rot_prime(3,3)
 
   lon_N = north_pole(1)
   lat_N = north_pole(2)
@@ -1135,7 +1145,14 @@ function mesh_rotation_matrix(north_pole) result (rotation_matrix)
   rot_pole(3,2) = -sin(lon_N)*cos(lat_N)
   rot_pole(3,3) = sin(lat_N)
 
-  rotation_matrix = matmul(rot_pole, rot_about_pole)
+  rot_prime(:,:) = 0.0_r_def
+  rot_prime(1,1) = cos(prime_meridian)
+  rot_prime(1,2) = -sin(prime_meridian)
+  rot_prime(2,1) = sin(prime_meridian)
+  rot_prime(2,2) = cos(prime_meridian)
+  rot_prime(3,3) = 1.0_r_def
+
+  rotation_matrix = matmul(rot_pole, matmul(rot_about_pole, rot_prime))
 
 end function mesh_rotation_matrix
 

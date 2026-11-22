@@ -7,9 +7,16 @@
 !> @details The rotations are based on the assumption that the coords in the
 !>          unrotated frame of reference are rotated such that the TRUE NORTH
 !>          moves to the target_north_pole.
+!>
+!>          A rotation is described by the target North Pole and a
+!>          prime_meridian angle. The mesh is first rotated eastward by
+!>          prime_meridian about the unrotated North Pole, and then the North
+!>          Pole is moved to its target. A rotation about a target Null Island
+!>          can be converted to this form by null_island_to_pole_rotation.
 module rotation_mod
 
-  use constants_mod,       only: r_def, i_def, str_def, PI
+  use constants_mod,       only: r_def, i_def, str_def, PI, EPS, &
+                                 degrees_to_radians, radians_to_degrees
   use log_mod,             only: log_event, LOG_LEVEL_ERROR
   use coord_transform_mod, only: rebase_longitude_range
 
@@ -28,6 +35,8 @@ module rotation_mod
   public :: rotate_mesh_coords
   public :: get_target_north_pole
   public :: get_target_null_island
+  public :: null_island_to_pole_rotation
+  public :: get_rotated_null_island
 
   contains
   !-------------------------------------------------------------------------------
@@ -35,12 +44,15 @@ module rotation_mod
   !> @details Rotates the coordinates to give a new pole.
   !>
   !> The rotation is achieved by rotating about the vector rot_vec and
-  !> by an angle alpha_vec.
+  !> by an angle alpha_vec. The coordinates are first rotated eastward by
+  !> prime_meridian about the true North pole.
   !>
   !> @param[in,out] vert_coords       Array of (lon,lat) coordinates to be rotated
   !> @param[in]     target_north_pole The target north pole (lon,lat) to rotate to.
+  !> @param[in]     prime_meridian    Angle of rotation about the true North
+  !>                                  pole, applied first (radians).
   !-------------------------------------------------------------------------------
-  subroutine rotate_mesh_coords(vert_coords, target_north_pole)
+  subroutine rotate_mesh_coords(vert_coords, target_north_pole, prime_meridian)
 
     use coord_transform_mod, only: xyz2ll, ll2xyz, rodrigues_rotation
     use cross_product_mod,   only: cross_product
@@ -49,6 +61,7 @@ module rotation_mod
 
     real(r_def), intent(inout) :: vert_coords(:,:)
     real(r_def), intent(in)    :: target_north_pole(2)
+    real(r_def), intent(in)    :: prime_meridian
 
     real(r_def)    :: x_vec(3)     ! Cartesian vector of points
     real(r_def)    :: rot_vec(3)   ! Cartesian axis of rotation
@@ -59,6 +72,7 @@ module rotation_mod
 
     logical        :: rotate_the_pole    ! To determine if we want a new north
     logical        :: rotate_about_pole  ! To determine if we want to rotate about north
+    logical        :: rotate_prime       ! To determine if we want to rotate by prime_meridian
 
     ! Set up axis of rotation.
     call ll2xyz(target_north_pole(1), &
@@ -86,7 +100,10 @@ module rotation_mod
     rotate_about_pole = .true.
     if (abs(target_north_pole(1)) < 0.0001_r_def) rotate_about_pole = .false.
 
-    if (rotate_the_pole .or. rotate_about_pole) then
+    ! If prime_meridian is effectively zero, don't rotate.
+    rotate_prime = abs(prime_meridian) > EPS
+
+    if (rotate_the_pole .or. rotate_about_pole .or. rotate_prime) then
 
       nverts = size( vert_coords, dim=2 )
 
@@ -96,12 +113,16 @@ module rotation_mod
                     vert_coords(2,icell),         &
                     x_vec(1), x_vec(2), x_vec(3))
 
-        ! First rotate pole to a new longitude - rotate around true_north_pole_xyz by an
+        ! Rotate about the true north pole by the prime meridian angle.
+        if (rotate_prime) x_vec = rodrigues_rotation(x_vec, true_north_pole_xyz, &
+           prime_meridian)
+
+        ! Next rotate pole to a new longitude - rotate around true_north_pole_xyz by an
         ! rotation_angle.
         if (rotate_about_pole) x_vec = rodrigues_rotation(x_vec, true_north_pole_xyz,  &
            rotation_angle)
 
-        ! Next rotate pole to a new latitude - keep the pole longitude fixed -
+        ! Then rotate pole to a new latitude - keep the pole longitude fixed -
         ! rotate about rot_vec by the angle alpha_rot.
         if (rotate_the_pole) x_vec = rodrigues_rotation(x_vec, rot_vec,         &
            alpha_rot)
@@ -201,6 +222,111 @@ module rotation_mod
     get_target_null_island = null_island
 
   end function get_target_null_island
+  !-----------------------------------------------------------------------------
+  !> @brief   Convert a rotation about a target Null Island to the stored form
+  !> @details The mesh is rotated anticlockwise (as seen from outside the sphere)
+  !>          by angle_about_null_island about the target Null Island, which
+  !>          stays fixed, so the North Pole moves away from the position given
+  !>          by get_target_north_pole. This is converted into the form used
+  !>          elsewhere: the true North Pole of the mesh and the angle of
+  !>          rotation about the unrotated North Pole.
+  !>          All angles are in degrees. If angle_about_null_island is zero,
+  !>          do not call this routine, as the conversion is only accurate to
+  !>          round-off.
+  !>
+  !> @param[in]  null_island             Target Null Island [lon,lat].
+  !> @param[in]  angle_about_null_island Rotation about the Null Island, in the
+  !>                                     range [-90,90] so that the pole stays
+  !>                                     in the northern hemisphere.
+  !> @param[out] north_pole              True North Pole of the mesh [lon,lat].
+  !> @param[out] prime_meridian          Rotation about the unrotated North Pole.
+  !-----------------------------------------------------------------------------
+  subroutine null_island_to_pole_rotation(null_island, angle_about_null_island, &
+                                          north_pole, prime_meridian)
+
+    use coord_transform_mod, only: mesh_rotation_matrix, xyz2ll
+
+    implicit none
+
+    real(r_def), intent(in)  :: null_island(2)
+    real(r_def), intent(in)  :: angle_about_null_island
+    real(r_def), intent(out) :: north_pole(2)
+    real(r_def), intent(out) :: prime_meridian
+
+    real(r_def) :: initial_pole(2)
+    real(r_def) :: rot_mat(3,3)
+    real(r_def) :: rot_x(3,3)
+    real(r_def) :: residual(3,3)
+    real(r_def) :: angle
+    real(r_def) :: lon, lat
+
+    if (abs(angle_about_null_island) > 90.0_r_def) then
+      call log_event( "Rotation about the Null Island must be between " // &
+         "-90 and 90 degrees", LOG_LEVEL_ERROR )
+    end if
+
+    ! Rotation for the unrotated Null Island, with the pole at its default
+    initial_pole = get_target_north_pole(null_island)
+    rot_mat = mesh_rotation_matrix(degrees_to_radians * initial_pole, 0.0_r_def)
+
+    ! Rotation about the x-axis, which is the (native) Null Island direction
+    angle = degrees_to_radians * angle_about_null_island
+    rot_x(:,:) = 0.0_r_def
+    rot_x(1,1) = 1.0_r_def
+    rot_x(2,2) = cos(angle)
+    rot_x(2,3) = -sin(angle)
+    rot_x(3,2) = sin(angle)
+    rot_x(3,3) = cos(angle)
+
+    rot_mat = matmul(rot_mat, rot_x)
+
+    ! True North Pole is the image of the z-axis
+    call xyz2ll(rot_mat(1,3), rot_mat(2,3), rot_mat(3,3), lon, lat)
+    north_pole(1) = rebase_longitude_range(radians_to_degrees * lon, -180.0_r_def)
+    north_pole(2) = radians_to_degrees * lat
+
+    ! What remains after moving the pole is a rotation about the unrotated pole
+    residual = matmul(transpose(mesh_rotation_matrix(degrees_to_radians * &
+                                  north_pole, 0.0_r_def)), rot_mat)
+    prime_meridian = radians_to_degrees * atan2(residual(2,1), residual(1,1))
+
+  end subroutine null_island_to_pole_rotation
+
+  !-----------------------------------------------------------------------------
+  !> @brief   Return where the unrotated Null Island ends up
+  !> @details Gives the rotated location of the point (0,0) of the unrotated
+  !>          mesh, for a rotation of prime_meridian about the unrotated North
+  !>          Pole followed by moving the North Pole. This is done in degrees.
+  !>
+  !> @return    null_island    Location of rotated Null Island [lon,lat].
+  !>
+  !> @param[in] north_pole     True North Pole of the mesh [lon,lat].
+  !> @param[in] prime_meridian Rotation about the unrotated North Pole.
+  !-----------------------------------------------------------------------------
+  function get_rotated_null_island(north_pole, prime_meridian) &
+                                   result(null_island)
+
+    use coord_transform_mod, only: mesh_rotation_matrix, xyz2ll
+
+    implicit none
+
+    real(r_def), intent(in) :: north_pole(2)
+    real(r_def), intent(in) :: prime_meridian
+
+    real(r_def) :: null_island(2)
+
+    real(r_def) :: rot_mat(3,3)
+    real(r_def) :: lon, lat
+
+    rot_mat = mesh_rotation_matrix(degrees_to_radians * north_pole, &
+                                   degrees_to_radians * prime_meridian)
+
+    ! Image of the x-axis (the unrotated Null Island)
+    call xyz2ll(rot_mat(1,1), rot_mat(2,1), rot_mat(3,1), lon, lat)
+    null_island(1) = rebase_longitude_range(radians_to_degrees * lon, -180.0_r_def)
+    null_island(2) = radians_to_degrees * lat
+
+  end function get_rotated_null_island
   !-------------------------------------------------------------------------------
 
 end module rotation_mod

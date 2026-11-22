@@ -167,6 +167,7 @@ abstract interface
   !> @param[out]  null_island            [Longitude, Latitude] of null
   !>                                     island for domain orientation (degrees).
   !> @param[out]  equatorial_latitude    Latitude of equator of mesh (degrees).
+  !> @param[out]  prime_meridian         Angle of rotation about the unrotated north pole (degrees).
   !> @param[out]  node_coordinates       Node coordinates.
   !> @param[out]  face_coordinates       Face coordinates.
   !> @param[out]  coord_units_x          Units of x coordinates.
@@ -220,6 +221,7 @@ abstract interface
                        ! Common mesh related variables
                        mesh_name, geometry, coord_sys,                    &
                        north_pole, null_island, equatorial_latitude,      &
+                       prime_meridian,                                    &
                        node_coordinates, face_coordinates,                &
                        coord_units_x, coord_units_y,                      &
                        void_cell,                                         &
@@ -257,6 +259,7 @@ abstract interface
     real(r_def),        intent(out) :: north_pole(2)
     real(r_def),        intent(out) :: null_island(2)
     real(r_def),        intent(out) :: equatorial_latitude
+    real(r_def),        intent(out) :: prime_meridian
     real(r_def),        intent(out) :: node_coordinates(:,:)
     real(r_def),        intent(out) :: face_coordinates(:,:)
     character(str_def), intent(out) :: coord_units_x
@@ -321,6 +324,7 @@ abstract interface
   !> @param[in]  null_island              [Longitude, Latitude] of null
   !>                                      island used for domain orientation (degrees).
   !> @param[in]  equatorial_latitude      Latitude of equator of mesh.
+  !> @param[in]  prime_meridian           Angle of rotation about the unrotated north pole (degrees).
   !> @param[in]  num_nodes                Number of nodes.
   !> @param[in]  num_edges                Number of edges.
   !> @param[in]  num_faces                Number of faces.
@@ -374,6 +378,7 @@ abstract interface
                        ! Common mesh type variables.
                        mesh_name, geometry, coord_sys,                    &
                        north_pole, null_island, equatorial_latitude,      &
+                       prime_meridian,                                    &
                        num_nodes, num_edges, num_faces,                   &
                        node_coordinates, face_coordinates,                &
                        coord_units_x, coord_units_y, void_cell,           &
@@ -412,6 +417,7 @@ abstract interface
     real(r_def),        intent(in) :: north_pole(2)
     real(r_def),        intent(in) :: null_island(2)
     real(r_def),        intent(in) :: equatorial_latitude
+    real(r_def),        intent(in) :: prime_meridian
 
     integer(i_def),     intent(in) :: num_nodes
     integer(i_def),     intent(in) :: num_edges

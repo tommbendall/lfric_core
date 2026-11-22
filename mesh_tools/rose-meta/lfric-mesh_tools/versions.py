@@ -31,3 +31,16 @@ class vnXX_txxx(MacroUpgrade):
         # Add settings
         return config, self.reports
 """
+
+
+class vn32_t1000(MacroUpgrade):
+    """Upgrade macro for ticket #1000 by Thomas Bendall."""
+
+    BEFORE_TAG = "vn3.2"
+    AFTER_TAG = "vn3.2_t1000"
+
+    def upgrade(self, config, meta_config=None):
+        # Commands From: rose-meta/lfric-mesh_tools
+        self.add_setting(config, ["namelist:rotation", "prime_meridian"], "0.0")
+        return config, self.reports
+

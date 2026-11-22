@@ -320,9 +320,50 @@ depending on generator.
         Use Null Island (0°N,0°E) as reference location.
 
   * ``target_north_pole``: **<real>,<real>**
-      Target location of North Pole after rotation.
+      Target location of North Pole after rotation. The latitude must be
+      greater than or equal to 0.
   * ``target_null_island``: **<real>,<real>**
       Target location of Null Island after rotation.
+  * ``prime_meridian``: **<real>**
+      Rotation of the mesh in degrees, anticlockwise when seen from outside
+      the sphere, about the point fixed by ``rotation_target``. Only used by
+      the cubed-sphere mesh generator. The default is 0.0, which gives the same
+      mesh as if this option were not available. Its meaning depends on
+      ``rotation_target``:
+
+      ``north_pole``
+        The mesh is rotated eastward about ``target_north_pole``, which stays
+        where it is. This is the same as first rotating the unrotated mesh
+        about the true North Pole, so that the point (lon, lat) moves to
+        (lon + ``prime_meridian``, lat), and then moving the North Pole to
+        ``target_north_pole``. The range is -180 to 180. The Null Island moves,
+        and ends up at the image of the unrotated point (0°N,0°E).
+
+      ``null_island``
+        The mesh is rotated about ``target_null_island``, which stays where it
+        is, and the North Pole moves. ``prime_meridian`` is the angle between
+        the prime meridian of the mesh and true north at the Null Island. The
+        range is -90 to 90, which keeps the North Pole in the northern
+        hemisphere.
+
+  To choose values, pick the point that matters (the North Pole or the Null
+  Island) with ``rotation_target``, place it with ``target_north_pole`` or
+  ``target_null_island``, and then turn the mesh about it with
+  ``prime_meridian``.
+
+  .. NOTE:: The mesh file always stores the true North Pole, the true Null
+	    Island and the rotation about the unrotated North Pole (the
+	    ``north_pole`` meaning above). With ``rotation_target='null_island'``,
+	    the ``prime_meridian`` in the mesh file is therefore not the value in
+	    the namelist. For example, ``target_null_island=10.0,45.0`` with
+	    ``prime_meridian=30.0`` gives a mesh file with a North Pole of
+	    (-130.77°E, 37.76°N), the Null Island at (10.0°E, 45.0°N) and a
+	    ``prime_meridian`` of -26.57. With ``prime_meridian=0.0``, the
+	    Null Island and North Pole are determined by the target alone, as before.
+
+  .. NOTE:: The North Pole is always at or above the equator. This does not
+	    limit the meshes that can be made, because a cubed sphere is
+	    unchanged by a half-turn that swaps its poles.
 
 .. _stretch_transform_nml:
 

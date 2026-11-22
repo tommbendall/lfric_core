@@ -89,7 +89,8 @@ Non-UGRID data
 * | **Domain feature locations**
   | Coordinate locations of significant features on the mesh, *e.g.* North pole.
   | *Related attributes:* ``north_pole``, ``null_island``,
-    ``equatorial_latitude``
+    ``equatorial_latitude``, ``prime_meridian`` (the rotation about the
+    unrotated North Pole, applied before the North Pole is moved)
 
 .. rubric:: Footnotes
 

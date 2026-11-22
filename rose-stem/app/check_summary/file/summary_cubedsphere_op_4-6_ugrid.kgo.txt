@@ -16,6 +16,7 @@
   North pole [lon,lat]: [      0.00,     90.00]
   Null Island [lon,lat]: [      0.00,      0.00]
   Latitude of Equator:       0.00
+  Prime meridian:       0.00
 "C3":
   Geometry:            spherical
   Topology:            periodic
@@ -34,3 +35,4 @@
   North pole [lon,lat]: [      0.00,     90.00]
   Null Island [lon,lat]: [      0.00,      0.00]
   Latitude of Equator:       0.00
+  Prime meridian:       0.00

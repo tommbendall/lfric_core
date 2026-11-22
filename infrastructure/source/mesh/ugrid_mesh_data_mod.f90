@@ -88,6 +88,8 @@ module ugrid_mesh_data_mod
     real(r_def)    :: north_pole(2)  = rmdi
     ! Latitude of equator following stretching.
     real(r_def)    :: equatorial_latitude = rmdi
+    ! Rotation about the north pole, applied first (no rotation if unset).
+    real(r_def)    :: prime_meridian = 0.0_r_def
     ! Domain extents (Global mesh).
     real(r_def)    :: domain_extents(2,4) = rmdi
     !> ID value to mark null cell-cell connectivity,
@@ -235,6 +237,7 @@ contains
   !> @param[out] north_pole       Real world lon-lat location of mesh North Pole.
   !> @param[out] null_island      Real world lon-lat location of mesh Null Island.
   !> @param[out] equatorial_latitude Latitude of the equator of the mesh.
+  !> @param[out] prime_meridian   Angle of rotation about the north pole (degrees).
   !> @param[out] constructor_inputs  Configuration arguments for global mesh object constructor.
   !> @param[out] rim_depth        Global LBC mesh rim depth (in cells).
   !> @param[out] domain_extents   Principal coordinates that
@@ -268,6 +271,7 @@ contains
                        north_pole, &
                        null_island, &
                        equatorial_latitude, &
+                       prime_meridian, &
                        constructor_inputs, &
                        rim_depth, &
                        domain_extents, &
@@ -313,6 +317,7 @@ contains
     real(r_def),    intent(out) :: north_pole(2)
     real(r_def),    intent(out) :: null_island(2)
     real(r_def),    intent(out) :: equatorial_latitude
+    real(r_def),    intent(out) :: prime_meridian
 
     character(str_def),      intent(out) :: coord_units_xy(2)
     character(str_longlong), intent(out) :: constructor_inputs
@@ -373,6 +378,7 @@ contains
     north_pole(:)       = self%north_pole(:)
     null_island(:)      = self%null_island(:)
     equatorial_latitude = self%equatorial_latitude
+    prime_meridian      = self%prime_meridian
 
     if ( present(node_on_edge_2d) ) then
       if ( allocated(node_on_edge_2d) ) deallocate(node_on_edge_2d)
@@ -605,6 +611,7 @@ contains
               north_pole          = self%north_pole,          &
               null_island         = self%null_island,         &
               equatorial_latitude = self%equatorial_latitude, &
+              prime_meridian      = self%prime_meridian,      &
               npanels             = self%npanels,             &
               domain_extents      = self%domain_extents,      &
               void_cell           = self%void_cell,           &

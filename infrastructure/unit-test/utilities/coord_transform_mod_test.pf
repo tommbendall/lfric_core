@@ -341,11 +341,67 @@ contains
     true_matrix(2,2) = 1.0_r_def
     true_matrix(3,1) = -1.0_r_def
 
-    computed_matrix = mesh_rotation_matrix(target_north_pole)
+    computed_matrix = mesh_rotation_matrix(target_north_pole, 0.0_r_def)
 
     @assertEqual(computed_matrix, true_matrix, tol)
 
   end subroutine test_mesh_rotation_matrix
+
+  !> Test the rotation matrix with a rotation about the North pole applied
+  !> before the pole is moved (prime_meridian)
+  @test
+  subroutine test_mesh_rotation_matrix_prime_meridian()
+    use coord_transform_mod, only: mesh_rotation_matrix, ll2xyz
+    implicit none
+
+    real(kind=r_def) :: north_pole(2)
+    real(kind=r_def) :: prime_meridian
+    real(kind=r_def) :: computed_matrix(3,3)
+    real(kind=r_def) :: true_matrix(3,3)
+    real(kind=r_def) :: pole_xyz(3), expected_xyz(3), image_xyz(3)
+    real(kind=r_def) :: deg2rad
+    real(kind=r_def) :: tol
+
+#if (RDEF_PRECISION == 64)
+    tol = 1.0e-10_r_def
+#else
+    tol = 1.0e-5_r_def
+#endif
+    deg2rad = pi / 180.0_r_def
+
+    ! Rotation about the true North pole only ----------------------------------
+    north_pole(1) = 0.0_r_def
+    north_pole(2) = pi / 2.0_r_def
+    prime_meridian = pi / 2.0_r_def
+
+    true_matrix(:,:) = 0.0_r_def
+    true_matrix(1,2) = -1.0_r_def
+    true_matrix(2,1) = 1.0_r_def
+    true_matrix(3,3) = 1.0_r_def
+
+    computed_matrix = mesh_rotation_matrix(north_pole, prime_meridian)
+
+    @assertEqual(computed_matrix, true_matrix, tol)
+
+    ! General case: pole moves to (30,40), native (-37,0) goes to (-150,50) ----
+    north_pole(1) = 30.0_r_def * deg2rad
+    north_pole(2) = 40.0_r_def * deg2rad
+    prime_meridian = 37.0_r_def * deg2rad
+
+    computed_matrix = mesh_rotation_matrix(north_pole, prime_meridian)
+
+    call ll2xyz(30.0_r_def * deg2rad, 40.0_r_def * deg2rad, &
+                pole_xyz(1), pole_xyz(2), pole_xyz(3))
+    @assertEqual(computed_matrix(:,3), pole_xyz, tol)
+
+    call ll2xyz(-37.0_r_def * deg2rad, 0.0_r_def, &
+                image_xyz(1), image_xyz(2), image_xyz(3))
+    call ll2xyz(-150.0_r_def * deg2rad, 50.0_r_def * deg2rad, &
+                expected_xyz(1), expected_xyz(2), expected_xyz(3))
+
+    @assertEqual(matmul(computed_matrix, image_xyz), expected_xyz, tol)
+
+  end subroutine test_mesh_rotation_matrix_prime_meridian
 
 
   !> Test the Cartesian Schmidt transform

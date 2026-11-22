@@ -2155,9 +2155,9 @@ subroutine generate(self)
   call calc_cell_centres(self)
 
   if (self%rotate_mesh)then
-    call rotate_mesh_coords(self%vert_coords,    self%north_pole)
-    call rotate_mesh_coords(self%cell_coords,    self%north_pole)
-    call rotate_mesh_coords(self%domain_extents, self%north_pole)
+    call rotate_mesh_coords(self%vert_coords,    self%north_pole, 0.0_r_def)
+    call rotate_mesh_coords(self%cell_coords,    self%north_pole, 0.0_r_def)
+    call rotate_mesh_coords(self%domain_extents, self%north_pole, 0.0_r_def)
   end if
 
   ! Convert coordinate units to degrees to be CF compliant.
@@ -2285,6 +2285,9 @@ end function get_number_of_panels
 !> @param[out, optional]  equatorial_latitude Latitude of the equator of the mesh
 !>                                            implying a stretching towards one
 !>                                            of the poles (degrees)
+!> @param[out, optional]  prime_meridian      Angle of rotation about the north pole
+!>                                            applied before the pole is moved (degrees).
+!>                                            Always zero for planar meshes.
 !-----------------------------------------------------------------------------
 subroutine get_metadata( self,               &
                          mesh_name,          &
@@ -2303,7 +2306,8 @@ subroutine get_metadata( self,               &
                          maps_edge_cells_y,  &
                          north_pole,         &
                          null_island,        &
-                         equatorial_latitude )
+                         equatorial_latitude, &
+                         prime_meridian )
   implicit none
 
   class(gen_planar_type),        intent(in)  :: self
@@ -2328,6 +2332,7 @@ subroutine get_metadata( self,               &
   real(r_def), optional, intent(out) :: north_pole(2)
   real(r_def), optional, intent(out) :: null_island(2)
   real(r_def), optional, intent(out) :: equatorial_latitude
+  real(r_def), optional, intent(out) :: prime_meridian
 
   real(r_def) :: factor
 
@@ -2361,6 +2366,7 @@ subroutine get_metadata( self,               &
   if (present(north_pole))  north_pole(:)  = factor * self%north_pole(:)
   if (present(null_island)) null_island(:) = factor * self%null_island(:)
   if (present(equatorial_latitude)) equatorial_latitude = factor * self%equatorial_latitude
+  if (present(prime_meridian)) prime_meridian = 0.0_r_def
 
   return
 end subroutine get_metadata

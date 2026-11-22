@@ -68,6 +68,8 @@ module local_mesh_mod
     real(r_def)        :: null_island(2) = rmdi
   ! Latitude of equator for cubed-sphere mesh.
     real(r_def)        :: equatorial_latitude = rmdi
+  ! Rotation about the north pole applied first (radians) for cubed-sphere mesh.
+    real(r_def)        :: prime_meridian = 0.0_r_def
   ! Number of vertices on each cell.
     integer(i_def)     :: nverts_per_cell
   ! Number of vertices on each edge.
@@ -226,6 +228,7 @@ module local_mesh_mod
     procedure, public :: get_north_pole
     procedure, public :: get_null_island
     procedure, public :: get_equatorial_latitude
+    procedure, public :: get_prime_meridian
 
     procedure, public :: get_global_domain_extents
 
@@ -322,6 +325,7 @@ contains
     self%north_pole          = global_mesh%get_north_pole()
     self%null_island         = global_mesh%get_null_island()
     self%equatorial_latitude = global_mesh%get_equatorial_latitude()
+    self%prime_meridian      = global_mesh%get_prime_meridian()
     self%void_cell           = global_mesh%get_void_cell()
 
     ! Extract the info that makes up a local mesh from the
@@ -1185,6 +1189,7 @@ contains
              self%north_pole,          &
              self%null_island,         &
              self%equatorial_latitude, &
+             self%prime_meridian,      &
              self%constructor_inputs,  &
              self%rim_depth,           &
              self%domain_extents,      &
@@ -1214,6 +1219,7 @@ contains
         self%north_pole(:)       = degrees_to_radians * self%north_pole(:)
         self%null_island(:)      = degrees_to_radians * self%null_island(:)
         self%equatorial_latitude = degrees_to_radians * self%equatorial_latitude
+        self%prime_meridian      = degrees_to_radians * self%prime_meridian
 
         self%coord_units_xy = 'radians'
       end if
@@ -1617,6 +1623,25 @@ contains
     equatorial_latitude = self%equatorial_latitude
 
   end function get_equatorial_latitude
+
+  !---------------------------------------------------------------------------
+  !> @brief   Returns the angle of rotation about the north pole of the mesh.
+  !> @details A mesh may have been rotated before being written to file. This
+  !!          returns the eastward rotation about the unrotated north pole that
+  !!          was applied before the north pole was moved. Only valid for
+  !!          cubed-sphere meshes, and zero if there is no such rotation.
+  !> @return  prime_meridian   Rotation about the north pole in radians
+  !>
+  function get_prime_meridian( self ) result( prime_meridian )
+
+    implicit none
+
+    class(local_mesh_type), intent(in) :: self
+    real(r_def) :: prime_meridian
+
+    prime_meridian = self%prime_meridian
+
+  end function get_prime_meridian
 
 
   !---------------------------------------------------------------------------
@@ -2570,6 +2595,8 @@ contains
                                 null_island = factor * self%null_island, &
                                 equatorial_latitude =                    &
                                     factor * self%equatorial_latitude,   &
+                                prime_meridian =                         &
+                                    factor * self%prime_meridian,        &
                                 coord_sys   = coord_sys,                 &
                                 units_xy    = units_xy )
 
@@ -2598,6 +2625,8 @@ contains
                                 null_island = factor * self%null_island, &
                                 equatorial_latitude =                    &
                                     factor * self%equatorial_latitude,   &
+                                prime_meridian =                         &
+                                    factor * self%prime_meridian,        &
                                 coord_sys   = coord_sys,                 &
                                 units_xy    = units_xy )
 

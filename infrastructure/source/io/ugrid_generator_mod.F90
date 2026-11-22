@@ -119,6 +119,8 @@ abstract interface
   !> @param[out]  null_island         Optional: [Longitude, Latitude] of null
   !>                                            island used for domain orientation (degrees).
   !> @param[out]  equatorial_latitude Optional: latitude of equator of mesh (degrees)
+  !> @param[out]  prime_meridian      Optional: angle of rotation about the north pole
+  !>                                            applied before the pole is moved (degrees).
   !-----------------------------------------------------------------------------
   subroutine get_metadata_interface ( self, mesh_name,                       &
                                       geometry, topology, coord_sys,         &
@@ -127,7 +129,8 @@ abstract interface
                                       constructor_inputs, nmaps, rim_depth,  &
                                       void_cell, target_mesh_names,          &
                                       maps_edge_cells_x, maps_edge_cells_y,  &
-                                      north_pole, null_island, equatorial_latitude  )
+                                      north_pole, null_island, equatorial_latitude, &
+                                      prime_meridian )
 
     import :: ugrid_generator_type, i_def, str_def, str_longlong, l_def, r_def
 
@@ -159,6 +162,7 @@ abstract interface
     real(r_def),    optional, intent(out) :: north_pole(2)
     real(r_def),    optional, intent(out) :: null_island(2)
     real(r_def),    optional, intent(out) :: equatorial_latitude
+    real(r_def),    optional, intent(out) :: prime_meridian
 
   end subroutine get_metadata_interface
 

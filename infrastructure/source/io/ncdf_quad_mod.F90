@@ -105,6 +105,8 @@ type, extends(ugrid_file_type), public :: ncdf_quad_type
                                                  !< null island for domain
                                                  !< orientation (degrees)
   real(r_def) :: equatorial_latitude = rmdi      !< Latitude of equator (degrees)
+  real(r_def) :: prime_meridian = 0.0_r_def      !< Rotation about the north
+                                                 !< pole (degrees)
 
   ! Dimension values
   integer(i_def) :: nmesh_nodes   = imdi  !< Number of nodes
@@ -1055,6 +1057,12 @@ subroutine assign_attributes(self)
     ierr = nf90_put_att( self%ncid, id, trim(attname), &
                          self%equatorial_latitude )
     call check_err(ierr, routine, cmess)
+
+    attname = 'prime_meridian'
+    cmess   = 'Adding global attribute "'//trim(attname)//'"'
+    ierr = nf90_put_att( self%ncid, id, trim(attname), &
+                         self%prime_meridian )
+    call check_err(ierr, routine, cmess)
   end if
 
   ! For a local mesh, add information
@@ -1970,6 +1978,7 @@ end subroutine get_dimensions
 !> @param[out]  null_island             [Longitude, Latitude] of null
 !>                                      island for domain orientation (degrees)
 !> @param[out]  equatorial_latitude     Latitude of equator of mesh (degrees)
+!> @param[out]  prime_meridian          Angle of rotation about the unrotated north pole (degrees).
 !> @param[out]  node_coordinates        Coordinates of each node.
 !> @param[out]  face_coordinates        Coordinates of each face.
 !> @param[out]  coord_units_x           Units of x coordinates.
@@ -2025,6 +2034,7 @@ subroutine read_mesh( self,                                              &
                       ! Common mesh related variables.
                       mesh_name, geometry, coord_sys,                    &
                       north_pole, null_island, equatorial_latitude,      &
+                      prime_meridian,                                    &
                       node_coordinates, face_coordinates,                &
                       coord_units_x, coord_units_y, void_cell,           &
                       face_node_connectivity, face_edge_connectivity,    &
@@ -2057,6 +2067,7 @@ subroutine read_mesh( self,                                              &
   real(r_def),         intent(out) :: north_pole(2)
   real(r_def),         intent(out) :: null_island(2)
   real(r_def),         intent(out) :: equatorial_latitude
+  real(r_def),         intent(out) :: prime_meridian
   real(r_def),         intent(out) :: node_coordinates(:,:)
   real(r_def),         intent(out) :: face_coordinates(:,:)
   character(str_def),  intent(out) :: coord_units_x
@@ -2121,6 +2132,7 @@ subroutine read_mesh( self,                                              &
   real(r_ncdf), allocatable :: north_pole_ncdf(:)
   real(r_ncdf), allocatable :: null_island_ncdf(:)
   real(r_ncdf)              :: equatorial_latitude_ncdf
+  real(r_ncdf)              :: prime_meridian_ncdf
 
   character(str_def) :: lchar_px
   character(str_def) :: lchar_py
@@ -2315,6 +2327,10 @@ subroutine read_mesh( self,                                              &
   end if
 
 
+  ! Meshes without this attribute (e.g. older files) have no rotation about
+  ! the north pole
+  prime_meridian = 0.0_r_def
+
   ! Only present for spherical periodic domains,
   if ( trim(topology) == 'periodic' .and. &
        trim(geometry)  == 'spherical' ) then
@@ -2326,6 +2342,15 @@ subroutine read_mesh( self,                                              &
     if (ierr == NF90_NOERR) then
       ierr = nf90_get_att(self%ncid, self%mesh_id, trim(attname), equatorial_latitude_ncdf)
       equatorial_latitude = real(equatorial_latitude_ncdf, kind=r_def)
+    end if
+
+    attname = 'prime_meridian'
+    cmess = 'Getting prime meridian of mesh "'//trim(mesh_name)//'"'
+    ierr  = nf90_inquire_attribute(self%ncid, self%mesh_id, trim(attname), len=arr_len)
+    call check_err(ierr, routine, cmess, log_level=log_level_warning)
+    if (ierr == NF90_NOERR) then
+      ierr = nf90_get_att(self%ncid, self%mesh_id, trim(attname), prime_meridian_ncdf)
+      prime_meridian = real(prime_meridian_ncdf, kind=r_def)
     end if
 
   end if
@@ -2701,6 +2726,7 @@ end subroutine read_map
 !> @param[in] null_island              [Longitude, Latitude] of null
 !>                                     island for domain orientation.
 !> @param[in] equatorial_latitude      Latitude of equator of mesh.
+!> @param[in] prime_meridian           Angle of rotation about the unrotated north pole (degrees).
 !> @param[in] num_nodes                The number of nodes on the mesh.
 !> @param[in] num_edges                The number of edges on the mesh.
 !> @param[in] num_faces                The number of faces on the mesh.
@@ -2753,6 +2779,7 @@ subroutine write_mesh( self,                                              &
                        ! Common mesh type variables.
                        mesh_name, geometry, coord_sys,                    &
                        north_pole, null_island, equatorial_latitude,      &
+                       prime_meridian,                                    &
                        num_nodes, num_edges, num_faces,                   &
                        node_coordinates, face_coordinates,                &
                        coord_units_x, coord_units_y, void_cell,           &
@@ -2788,6 +2815,7 @@ subroutine write_mesh( self,                                              &
   real(r_def),         intent(in) :: north_pole(2)
   real(r_def),         intent(in) :: null_island(2)
   real(r_def),         intent(in) :: equatorial_latitude
+  real(r_def),         intent(in) :: prime_meridian
   integer(i_def),      intent(in) :: num_nodes
   integer(i_def),      intent(in) :: num_edges
   integer(i_def),      intent(in) :: num_faces
@@ -2903,6 +2931,7 @@ subroutine write_mesh( self,                                              &
   self%north_pole(:)       = north_pole(:)
   self%null_island(:)      = null_island(:)
   self%equatorial_latitude = equatorial_latitude
+  self%prime_meridian      = prime_meridian
   self%periodic_xy(:)      = periodic_xy(:)
   self%coord_units_x       = coord_units_x
   self%coord_units_y       = coord_units_y
@@ -3240,6 +3269,7 @@ end function is_mesh_present
 !> @param[in] null_island              [Longitude, Latitude] of null
 !>                                     island for domain orientation
 !> @param[in] equatorial_latitude      Latitude of equator of mesh.
+!> @param[in] prime_meridian           Angle of rotation about the unrotated north pole (degrees).
 !> @param[in] num_nodes                The number of nodes on the mesh.
 !> @param[in] num_edges                The number of edges on the mesh.
 !> @param[in] num_faces                The number of faces on the mesh.
@@ -3292,6 +3322,7 @@ subroutine append_mesh( self,                                              &
                         ! Common mesh type variables.
                         mesh_name, geometry, coord_sys,                    &
                         north_pole, null_island, equatorial_latitude,      &
+                        prime_meridian,                                    &
                         num_nodes, num_edges, num_faces,                   &
                         node_coordinates, face_coordinates,                &
                         coord_units_x, coord_units_y, void_cell,           &
@@ -3327,6 +3358,7 @@ subroutine append_mesh( self,                                              &
   real(r_def),         intent(in) :: north_pole(2)
   real(r_def),         intent(in) :: null_island(2)
   real(r_def),         intent(in) :: equatorial_latitude
+  real(r_def),         intent(in) :: prime_meridian
 
   integer(i_def),      intent(in) :: num_nodes
   integer(i_def),      intent(in) :: num_edges
@@ -3401,6 +3433,7 @@ subroutine append_mesh( self,                                              &
        north_pole             = north_pole,             &
        null_island            = null_island,            &
        equatorial_latitude    = equatorial_latitude,    &
+       prime_meridian         = prime_meridian,         &
        num_nodes              = num_nodes,              &
        num_edges              = num_edges,              &
        num_faces              = num_faces,              &
