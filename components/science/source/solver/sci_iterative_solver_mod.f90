@@ -54,6 +54,7 @@ module sci_iterative_solver_mod
      logical(kind=l_def)                           :: fail_on_non_converged
    contains
      procedure (apply_interface), deferred :: apply
+     procedure :: set_relative_tolerance
   end type abstract_iterative_solver_type
 
   abstract interface
@@ -439,6 +440,20 @@ module sci_iterative_solver_mod
   type, private :: array_abstract_vector_type
     class(abstract_vector_type), allocatable :: vt
   end type array_abstract_vector_type
+
+contains
+
+  !> @brief Change the relative tolerance of the solver.
+  !> @param[in,out] self   The solver
+  !> @param[in]     r_tol  The new relative tolerance
+  subroutine set_relative_tolerance(self, r_tol)
+    implicit none
+    class(abstract_iterative_solver_type), intent(inout) :: self
+    real(kind=r_def),                      intent(in)    :: r_tol
+
+    self%r_tol = r_tol
+
+  end subroutine set_relative_tolerance
 
 end module sci_iterative_solver_mod
 
